@@ -1,1 +1,29 @@
 
+name: Build VST3/AU (macOS universal)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-14   # Apple Silicon Runner, baut arm64 + x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Ad-hoc signieren
+        run: |
+          for b in build/VocalRiderPlus_artefacts/Release/VST3/*.vst3 build/VocalRiderPlus_artefacts/Release/AU/*.component; do
+            codesign --force --deep --sign - "$b"
+          done
+      - name: Prüfen (Architekturen)
+        run: lipo -archs "build/VocalRiderPlus_artefacts/Release/VST3/VocalRider Plus.vst3/Contents/MacOS/VocalRider Plus"
+      - name: Packen
+        run: |
+          mkdir out
+          ditto -c -k --keepParent "build/VocalRiderPlus_artefacts/Release/VST3/VocalRider Plus.vst3" out/VocalRiderPlus_VST3_macOS.zip
+          ditto -c -k --keepParent "build/VocalRiderPlus_artefacts/Release/AU/VocalRider Plus.component" out/VocalRiderPlus_AU_macOS.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: VocalRiderPlus-macOS, path: out/*.zip }
